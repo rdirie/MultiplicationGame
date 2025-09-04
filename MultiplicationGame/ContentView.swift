@@ -1,86 +1,249 @@
-//
-//  ContentView.swift
-//  MultiplicationGame
-//
-//  Created by Rayyan Dirie on 8/30/25.
-//
-
 import SwiftUI
-import CoreData
 
-struct ContentView: View {
-    @Environment(\.managedObjectContext) private var viewContext
-
-    @FetchRequest(
-        sortDescriptors: [NSSortDescriptor(keyPath: \Item.timestamp, ascending: true)],
-        animation: .default)
-    private var items: FetchedResults<Item>
+struct SubheaderText: View {
+    let text: String
 
     var body: some View {
-        NavigationView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp!, formatter: itemFormatter)")
-                    } label: {
-                        Text(item.timestamp!, formatter: itemFormatter)
-                    }
-                }
-                .onDelete(perform: deleteItems)
-            }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
-            }
-            Text("Select an item")
-        }
+        Text(text)
+            .font(.largeTitle)
+            .fontWeight(.semibold)
+            .padding(.top, 20)
     }
+}
 
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(context: viewContext)
-            newItem.timestamp = Date()
+struct CustomAlert: View {
+    var title: String
+    var message: String
+    var onDismiss: () -> Void
 
-            do {
-                try viewContext.save()
-            } catch {
-                // Replace this implementation with code to handle the error appropriately.
-                // fatalError() causes the application to generate a crash log and terminate. You should not use this function in a shipping application, although it may be useful during development.
-                let nsError = error as NSError
-                fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
+    var body: some View {
+        VStack(spacing: 20) {
+            Text(title)
+                .font(.largeTitle)
+                .fontWeight(.bold)
+
+            Text(message)
+                .font(.title2)
+                .multilineTextAlignment(.center)
+
+            Button(action: onDismiss) {
+                Text("OK")
+                    .font(.title2)
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    .background(Color.blue)
+                    .foregroundColor(.white)
+                    .cornerRadius(10)
             }
         }
+        .padding(30)
+        .background(.ultraThinMaterial)
+        .cornerRadius(20)
+        .shadow(radius: 20)
+        .padding()
     }
+}
 
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            offsets.map { items[$0] }.forEach(viewContext.delete)
 
-            do {
-                try viewContext.save()
-            } catch {
-                // Replace this implementation with code to handle the error appropriately.
-                // fatalError() causes the application to generate a crash log and terminate. You should not use this function in a shipping application, although it may be useful during development.
-                let nsError = error as NSError
-                fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
+struct QuestionPicker: View {
+    @Binding var selection: Int
+    let options = [5, 10, 20]
+    
+    var body: some View {
+        HStack(spacing: 12) {
+            ForEach(options, id: \.self) { option in
+                Button(action: {
+                    selection = option
+                }) {
+                    Text("\(option)")
+                        .font(.title2)
+                        .fontWeight(.medium)
+                        .padding(.vertical, 8)
+                        .padding(.horizontal, 16)
+                        .background(selection == option ? Color.black : Color.gray.opacity(0.60))
+                        .cornerRadius(8)
+                }
+                .foregroundColor(selection == option ? .white : .primary)
             }
         }
     }
 }
 
-private let itemFormatter: DateFormatter = {
-    let formatter = DateFormatter()
-    formatter.dateStyle = .short
-    formatter.timeStyle = .medium
-    return formatter
-}()
+
+struct ContentView: View {
+    @State private var numberOfQuestions = 5
+    @State private var firstMultiple = 1.0
+    @State private var secondMultiple = 1.0
+    @State private var firstNumber = 1
+    @State private var secondNumber = 1
+    @State private var correctAnswer = 1
+    @State private var gameStarted = false
+    @State private var gameEnd = false
+    @State private var resetBanner = "| Game Over |"
+    @State private var currentQuestion = 1
+    @State private var correctAnswers = 0
+    @State private var answers: [Int] = []
+
+    var body: some View {
+        if(!gameStarted){
+            ZStack{
+                LinearGradient(
+                    gradient: Gradient(colors: [
+                        Color(red: 1.0, green: 0.75, blue: 0.2),
+                        Color(red: 1.0, green: 0.2, blue: 0),
+                        Color(red: 1.0, green: 0.75, blue: 0.2)
+                    ]),
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+                VStack{
+                    VStack(alignment: .center, spacing: 15){
+                        Text("MULTIPLICATION")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+
+                    Text("GAME")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+                        SubheaderText(text: "Number of \nQuestions")
+                        QuestionPicker(selection: $numberOfQuestions)
+                        SubheaderText(text: "First Multiple")
+                        Text("Value: \(Int(firstMultiple))").font(.system(size: 35))
+                        Slider(value: $firstMultiple, in: 1...12, step: 1)
+                        SubheaderText(text: "Second Multiple")
+                        Text("Value: \(Int(secondMultiple))").font(.system(size: 35))
+                        Slider(value: $secondMultiple, in: 1...12, step: 1)
+                        Spacer()
+                        Button(action: startGame) {
+                            Text("Start Game")
+                                .font(.title2)
+                                .fontWeight(.bold)
+                                .foregroundColor(.white)
+                                .padding()
+                                .frame(maxWidth: .infinity)
+                                .background(.ultraThinMaterial)
+                                .cornerRadius(12)
+                                .shadow(radius: 5)
+                        }
+                        .padding(.horizontal)
+                    }
+                }
+                .padding(60)
+                .background(.ultraThinMaterial)
+                .cornerRadius(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea()
+            }
+        }
+        else{
+            ZStack{
+                LinearGradient(
+                    gradient: Gradient(colors: [
+                        Color(red: 1.0, green: 0.75, blue: 0.2),
+                        Color(red: 1.0, green: 0.2, blue: 0),
+                        Color(red: 1.0, green: 0.75, blue: 0.2)
+                    ]),
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+                VStack{
+                    VStack(alignment: .center, spacing: 15){
+                        Text("MULTIPLICATION")
+                            .font(.largeTitle)
+                            .fontWeight(.bold)
+                        
+                        Text("GAME")
+                            .font(.largeTitle)
+                            .fontWeight(.bold)
+                        
+                        SubheaderText(text: "Question \(currentQuestion)/\(numberOfQuestions)")
+                        SubheaderText(text: "What is \(firstNumber) * \(secondNumber)?")
+                        VStack {
+                            ForEach(answers, id: \.self) { answer in
+                                Button(action: {
+                                    selectedAnswer(input: answer)
+                                }) {
+                                    Text("\(answer)")
+                                        .padding(30)
+                                        .font(.title)
+                                        .frame(maxWidth: .infinity)
+                                        .background(Color.black.opacity(0.7))
+                                        .foregroundColor(.white)
+                                        .cornerRadius(8)
+                                }
+                            }
+                        }
+
+                    }
+                    .padding(60)
+                    .cornerRadius(16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .ignoresSafeArea()
+                }
+                if gameEnd {
+                    Color.black.opacity(0.4)
+                        .ignoresSafeArea()
+
+                    CustomAlert(
+                        title: resetBanner,
+                        message: "You got a score of \(correctAnswers)/\(numberOfQuestions)",
+                        onDismiss: { resetGame() }
+                    )
+                }
+            }
+        }
+    }
+    
+    func startGame() {
+        gameStarted = true
+        firstNumber = Int.random(in: 1...Int(firstMultiple))
+        secondNumber = Int.random(in: 1...Int(secondMultiple))
+        correctAnswer = firstNumber * secondNumber
+        answers = generateAnswers(for: correctAnswer)
+    }
+    
+    func resetGame() {
+        firstMultiple = 1
+        secondMultiple = 1
+        currentQuestion = 1
+        correctAnswers = 0
+        gameStarted = false
+        gameEnd = false
+    }
+    
+    func selectedAnswer(input: Int){
+        if(input == correctAnswer){
+            correctAnswers += 1
+        }
+        print("Just did Question: \(currentQuestion)")
+        if(currentQuestion == numberOfQuestions){
+            print("Game Over")
+            print("Score: \(correctAnswers)")
+            gameEnd = true
+        }
+        else{
+            currentQuestion += 1
+            firstNumber = Int.random(in: 1...Int(firstMultiple))
+            secondNumber = Int.random(in: 1...Int(secondMultiple))
+            correctAnswer = firstNumber * secondNumber
+            answers = generateAnswers(for: correctAnswer)
+        }
+    }
+    
+    func generateAnswers(for product: Int) -> [Int] {
+        var set: Set<Int> = [product]
+        while set.count < 4 {
+            let wrong = product + Int.random(in: -5...5)
+            if wrong != product && wrong > 0 {
+                set.insert(wrong)
+            }
+        }
+        return Array(set).shuffled()
+    }
+}
 
 #Preview {
-    ContentView().environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    ContentView()
 }
